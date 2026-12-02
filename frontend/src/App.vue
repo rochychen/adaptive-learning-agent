@@ -260,6 +260,7 @@ function scheduleGenerationRefresh(id: string, delay: number) {
     if (current?.session_id !== id || current.status !== 'GENERATING') return
     try {
       const next = await api<Session>('/sessions/' + id)
+      // 请求期间可能已切换练习或刷新状态，旧响应不能覆盖当前状态。
       if (session.value !== current) return
       session.value = next
     } catch (failure) {
@@ -269,6 +270,7 @@ function scheduleGenerationRefresh(id: string, delay: number) {
         return
       }
     }
+    // 仅在仍等待这轮出题时继续轮询，逐步拉长间隔。
     if (session.value?.session_id === id && session.value.status === 'GENERATING') {
       scheduleGenerationRefresh(id, Math.min(delay * 2, 10000))
     }
@@ -280,6 +282,7 @@ async function refreshAttempt(sessionId: string, delay = 2000) {
   const attemptId = session.value?.attempt_id
   if (!attemptId) return
   const result = await api<Attempt>('/attempts/' + attemptId)
+  // 评分请求返回时，用户可能已经打开另一轮练习。
   if (session.value?.session_id !== sessionId) return
   const completed = result.status === 'COMPLETED' && attempt.value?.status !== 'COMPLETED'
   attempt.value = result

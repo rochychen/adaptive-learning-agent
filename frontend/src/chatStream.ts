@@ -34,9 +34,11 @@ export async function streamChat(
   try {
     while (true) {
       const { value, done } = await reader.read()
+      // 只有收到 done 事件才算完成，连接直接关闭意味着回复中断。
       if (done) throw new Error('连接已断开，回复尚未完成')
       pending += decoder.decode(value, { stream: true })
       const lines = pending.split('\n')
+      // 一条 JSON 事件可能跨多个数据块，保留末尾未收齐的一行。
       pending = lines.pop() || ''
       for (const line of lines) {
         if (!line.trim()) continue

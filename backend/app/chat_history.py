@@ -48,6 +48,7 @@ def list_conversations(db: Database, owner_id):
 
 
 def _ensure_idle(connection, conversation_id):
+    # 回复进程意外退出时，先将超时的待回复消息标记为中断，再检查会话是否仍在忙。
     connection.execute(
         """UPDATE chat_turns SET status = 'INTERRUPTED'
            WHERE conversation_id = %s AND status = 'PENDING'
@@ -94,6 +95,7 @@ def begin_turn(db: Database, owner_id, conversation_id, document_id, question):
                WHERE conversation_id = %s AND document_id = %s AND status = 'COMPLETED'
                ORDER BY id DESC LIMIT 6""", (conversation_id, document_id),
         ).fetchall()
+        # Save the user message before routing so any progress update can cite its turn ID.
         turn_id = connection.execute(
             """INSERT INTO chat_turns (conversation_id, document_id, question, status)
                VALUES (%s, %s, %s, 'PENDING') RETURNING id""", (conversation_id, document_id, question),
@@ -108,6 +110,7 @@ def begin_turn(db: Database, owner_id, conversation_id, document_id, question):
 
 def finish_turn(db: Database, turn_id, reply, completed):
     with db.transaction() as connection:
+        # 已被标记为中断的消息不能被迟到的回复改写。
         connection.execute(
             """UPDATE chat_turns SET reply = %s, status = %s WHERE id = %s AND status = 'PENDING'""",
             (reply, "COMPLETED" if completed else "INTERRUPTED", turn_id),

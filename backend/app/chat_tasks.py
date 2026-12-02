@@ -107,11 +107,13 @@ def _read_material(state: ChatState, runtime: Runtime[ChatContext]):
 def _prepare_quiz(state: ChatState, runtime: Runtime[ChatContext]):
     context = runtime.context
     message = state["message"]
+    # 只有「帮我出题」这类简短请求才沿用先前讨论的页码。
     page = follow_up_page(state["previous_questions"]) if BARE_QUIZ.fullmatch(message) else None
     spec = _quiz_spec(message, inherited_page=page)
     return {"quiz": start_chat_quiz(context.db, context.user_id, state["goal_id"], state["document_id"], spec)}
 
 
+# 规则模式先识别出题意图，再分流到资料检索或练习创建。
 _chat_builder = StateGraph(ChatState, context_schema=ChatContext)
 _chat_builder.add_node("identify_intent", _identify_intent)
 _chat_builder.add_node("read_material", _read_material)

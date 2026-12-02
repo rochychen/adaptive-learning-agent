@@ -43,6 +43,7 @@ def _contains_point(text, point):
     point = grade_text(point)
     if not point:
         return False
+    # 给英文字母、数字和下划线加边界，避免把 list 算作 checklist 中命中的要点。
     prefix = r"(?<![a-z0-9_])" if re.match(r"[a-z0-9_]", point) else ""
     suffix = r"(?![a-z0-9_])" if re.search(r"[a-z0-9_]$", point) else ""
     return re.search(prefix + re.escape(point) + suffix, text) is not None
@@ -74,6 +75,7 @@ def grade_question(question, answer):
     points = question["key_points"]
     normalized = grade_text(submitted)
     matched = [point for point in points if _contains_point(normalized, point)]
+    # 简答题按命中要点给部分分，命中全部要点才标记为答对。
     return {
         **result, "correct": len(matched) == len(points), "credit": len(matched) / len(points),
         "answer_text": submitted, "reference_answer": reference_answer(question),

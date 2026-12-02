@@ -30,6 +30,7 @@ class Database:
         for attempt in range(len(MIGRATION_RETRY_DELAYS) + 1):
             try:
                 with self.transaction() as connection:
+                    # 按数据库和 schema 串行执行迁移，锁在事务结束时自动释放。
                     connection.execute(
                         """SELECT pg_advisory_xact_lock(hashtextextended(
                                current_database() || ':' || current_schema() || ':adaptive_learning_schema', 0

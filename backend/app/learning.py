@@ -165,6 +165,7 @@ def _valid_answers(questions, answers):
 
 
 def submit_answers(db: Database, user_id, session_id, key, answers):
+    # 按题目 ID 排序后再计算摘要，让答案顺序不同的重发也能识别为同一份作答。
     encoded = to_json(sorted(answers, key=lambda answer: answer["question_id"]))
     answer_hash = hashlib.sha256(encoded.encode()).hexdigest()
     with db.transaction() as connection:
@@ -181,6 +182,7 @@ def submit_answers(db: Database, user_id, session_id, key, answers):
             raise DomainError(409, "SESSION_NOT_ANSWERABLE", "当前轮次无法作答")
         if not _valid_answers(json.loads(session["question_set"]), answers):
             raise DomainError(422, "INVALID_ANSWERS", "请提交本轮全部题目的有效版本和选项")
+        # 作答记录、评分任务和会话状态一并提交，避免受理后没有任务可处理。
         attempt_id = str(uuid.uuid4())
         connection.execute(
             """INSERT INTO attempts (id, session_id, idempotency_key, answer_hash, answers)

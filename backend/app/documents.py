@@ -170,6 +170,7 @@ def chat_material(db, owner_id, document_id, message, previous_questions=()):
             raise not_found()
         analysis = _analyze_document(original)
         with db.transaction() as connection:
+            # 只有数据库仍保存先前读到的版本时才回填，避免覆盖并发更新。
             connection.execute(
                 """UPDATE documents SET analysis = %s
                    WHERE id = %s AND owner_id = %s AND analysis IS NOT DISTINCT FROM %s""",
@@ -195,6 +196,7 @@ def process_document(db: Database) -> bool:
             raise DomainError(422, "DOCUMENT_PROCESSING_TIMEOUT", "资料处理超过时限，请重新出题")
         mode = os.getenv("QUESTION_GENERATION_MODE", "rules").strip().lower()
         inputs = (document_id, document["title"], document["format"], document["content"])
+        # 仅解析任务只保存供资料问答检索的片段，题库由出题任务准备。
         if document["job_kind"] == "analysis":
             analysis = json.dumps(_analyze_document(document), ensure_ascii=False)
             status = "ANALYZED"
@@ -291,6 +293,7 @@ def process_requested_quiz(db: Database) -> bool:
         error_message = "出题失败，请重新发送出题要求"
 
     with db.transaction() as connection:
+        # 用户可能在生成期间取消练习，也可能已有其他进程接管超时任务。
         connection.execute(
             """UPDATE sessions SET status = %s, question_set = %s, generation_error = %s,
                    generation_claim_token = NULL, generation_lease_until = NULL

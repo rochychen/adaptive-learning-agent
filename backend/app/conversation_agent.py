@@ -53,10 +53,15 @@ def _tool(name, description, parameters=None):
 
 
 TOOLS = [
+    # 普通闲聊只使用当前消息，学习讨论可按任务加载历史和已确认的进度。
     _tool("chat", "日常聊天、概念讲解，或继续一个学习讨论。", ContextArguments.model_json_schema()),
+    # 从当前上传资料检索片段，续问时可根据任务历史确定页码。
     _tool("answer_document", "提问、分析或总结当前资料。", ContextArguments.model_json_schema()),
+    # 条件不足时先保存草稿，条件明确后创建练习，由后台生成题目。
     _tool("generate_quiz", "创建正式练习。用户给未提交的出题条件补充考点时也选这个工具。", QuizArguments.model_json_schema()),
+    # 用公开查询词搜索网页，将结果作为本轮回复的参考资料。
     _tool("search_web", "搜索公开网页以回答问题。仅用于需要时效信息、公开来源核验或现有知识不足的问答。", SearchArguments.model_json_schema()),
+    # 读取当前会话和资料对应的出题草稿或练习状态，无需模型传参。
     _tool("quiz_status", "查询已经发起的出题任务，例如问「题目呢」或「生成好了吗」。这是查询，不创建新任务。"),
 ]
 
@@ -236,6 +241,7 @@ def _focus_context(db, user, conversation_id, document_id, turn_id, latest, name
         if not args.topic or args.task_id:
             return None
     elif action in {"continue_task", "resume_task"}:
+        # Accept task IDs only from the candidates the backend selected for this request.
         task_id = task_context["active_id"] if action == "continue_task" else args.task_id
         if (action == "continue_task" and args.task_id and args.task_id != task_id) or not any(
             task["id"] == task_id and task["kind"] == kind for task in task_context["tasks"]

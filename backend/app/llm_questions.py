@@ -386,6 +386,7 @@ class QuestionContext:
 def _prepare_sources(state: QuestionState, runtime: Runtime[QuestionContext]):
     context = runtime.context
     sources = context.source_builder()
+    # 生成、主题校验和重试共用同一个截止时间。
     return {
         "sources": sources,
         "deadline": time.monotonic() + MAX_REQUEST_SECONDS,
@@ -454,6 +455,7 @@ def _validate_questions(state: QuestionState, runtime: Runtime[QuestionContext])
 def _next_question_step(state: QuestionState):
     if state["payload"] is not None:
         return "validate_questions"
+    # 生成或校验失败时最多重试一次，失败原因会传给下一次模型调用。
     if state["failure"] and state["attempts"] < 2:
         return "call_model"
     return END

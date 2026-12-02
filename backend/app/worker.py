@@ -33,6 +33,7 @@ class LeaseLost(Exception):
 
 def claim_next(db: Database, lease_seconds=60) -> Claim | None:
     with db.transaction() as connection:
+        # 跳过其他进程正在领取的任务，同时允许接管租约已过期的任务。
         job = connection.execute(
             """SELECT attempt_id, run_count FROM scoring_jobs
                WHERE (state = 'QUEUED' AND available_at <= EXTRACT(EPOCH FROM clock_timestamp()))
@@ -131,6 +132,7 @@ def complete(db: Database, claim: Claim, *, before_commit=None) -> bool:
             )
             if before_commit:
                 before_commit()
+            # 提交前再校验租约，过期时回滚评分结果和本轮进度更新。
             _release_claim(connection, claim, "DONE")
         return True
     except LeaseLost:

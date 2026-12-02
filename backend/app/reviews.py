@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 def _due_in(timezone_name, days):
+    # 复习在学习者当地的目标日期零点到期。
     zone = ZoneInfo(timezone_name)
     date = datetime.now(zone).date() + timedelta(days=days)
     return datetime.combine(date, midnight.min, zone).timestamp()
@@ -39,6 +40,7 @@ def schedule_misses(connection, goal_id, document_id, timezone_name, questions, 
         return
     due = _due_in(timezone_name, 1)
     for entry in misses:
+        # 再次答错会重置复习阶段，并保留尚未完成的提醒中较早的到期时间。
         connection.execute(
             """INSERT INTO review_tasks (id, goal_id, document_id, anchor_question_id, anchor_question, due_at)
                VALUES (%s, %s, %s, %s, %s, %s)
@@ -114,6 +116,7 @@ def grade_review(connection, review_id, goal_id, timezone_name, correct):
         raise RuntimeError("Review task changed while its session was active")
 
     stage = task["stage"]
+    # 答对推进阶段，最后一阶段答对即完成。答错则回到次日复习。
     complete = correct and stage == 2
     next_stage = min(stage + 1, 2) if correct else 0
     interval = None if complete else (1, 3, 7)[next_stage]

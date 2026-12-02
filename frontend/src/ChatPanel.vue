@@ -81,6 +81,7 @@ async function updateHistory(id: string, retainedReply = '') {
   const oldest = history.turns[0]?.id
   const earlier = oldest === undefined ? [] : turns.value.filter(turn => turn.id < oldest)
   const latest = history.turns.at(-1)
+  // 服务器尚未返回保存的回复时，保留用户已经看到的流式内容。
   if (latest?.status === 'PENDING' && retainedReply && !latest.reply) latest.reply = retainedReply
   turns.value = [...earlier, ...history.turns]
   if (!earlier.length) hasOlder.value = history.has_older
@@ -175,6 +176,7 @@ function loadEarlier() {
     turns.value = [...history.turns, ...turns.value]
     hasOlder.value = history.has_older
     await nextTick()
+    // 在顶部插入更早的消息后，保持原先正在阅读的内容在同一位置。
     if (timeline.value) timeline.value.scrollTop += timeline.value.scrollHeight - oldHeight
   })
 }

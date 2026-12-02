@@ -59,6 +59,7 @@ def apply_evidence(connection, goal_id, document_id, attempt_id, difficulty, gra
     score, count, current = row["score_units"], row["evidence_count"], row["difficulty"]
     fresh = 0
     for item in graded:
+        # 同一学习目标和资料下，每道题只作为一次掌握度证据。
         recorded = connection.execute(
             """INSERT INTO mastery_evidence (goal_id, document_id, question_id, attempt_id, difficulty)
                VALUES (%s, %s, %s, %s, %s) ON CONFLICT (goal_id, document_id, question_id) DO NOTHING""",
@@ -73,6 +74,7 @@ def apply_evidence(connection, goal_id, document_id, attempt_id, difficulty, gra
         if count < MIN_EVIDENCE or score < BASE_SCORE:
             next_tier = FOUNDATION
         elif score >= ADVANCE_SCORE and current == difficulty and current in NEXT_TIER:
+            # 达到掌握度阈值后，还需要积累足够的当前难度作答证据才能升级。
             tier_count = connection.execute(
                 """SELECT count(*) AS n FROM mastery_evidence
                    WHERE goal_id = %s AND document_id = %s AND difficulty = %s""",

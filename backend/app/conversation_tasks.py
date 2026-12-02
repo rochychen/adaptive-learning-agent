@@ -19,6 +19,7 @@ def candidates(db, owner_id, conversation_id, document_id, message):
         ).fetchall()
         active = next((entry for entry in rows if entry["is_active"]), None)
         active_progress = read_progress(connection, active["id"]) if active else {}
+    # Rank topics for the router without loading the transcripts of candidate tasks.
     archive = [{**entry, "excerpt": entry["topic"]} for entry in rows if entry is not active]
     relevant = select_passages(archive, message)
     ranked = {entry["id"]: entry for entry in [*relevant, *archive]}
@@ -61,6 +62,7 @@ def focus_context(
             ).fetchone()
             if task is None:
                 return None
+            # The task ID restores completed turns even when they came from another conversation.
             previous = connection.execute(
                 """SELECT t.question, t.reply FROM chat_turns t
                    JOIN chat_conversations c ON c.id = t.conversation_id
@@ -69,6 +71,7 @@ def focus_context(
                    ORDER BY t.id DESC LIMIT %s""",
                 (task_id, document_id, owner_id, turn_id, TASK_TURNS),
             ).fetchall()
+        # Save the chat focus, turn link, and confirmed progress in the same transaction.
         connection.execute(
             "UPDATE chat_conversations SET active_context_task_id = %s WHERE id = %s", (task_id, conversation_id),
         )
