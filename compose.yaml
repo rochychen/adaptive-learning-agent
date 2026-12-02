@@ -1,0 +1,75 @@
+name: adaptive-learning-agent
+x-backend: &backend
+  build: ./backend
+  environment:
+    DATABASE_URL: postgresql://learning:learning-local@db:5432/learning
+services:
+  db:
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: learning
+      POSTGRES_USER: learning
+      POSTGRES_PASSWORD: learning-local
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learning -d learning"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - learning-db:/var/lib/postgresql/data
+  init:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://learning:learning-local@db:5432/learning
+      DEMO_USERNAME: ${DEMO_USERNAME:-learner}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-123456}
+    command: ["python", "-m", "app.auth"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://learning:learning-local@db:5432/learning
+      CHAT_ROUTING_MODE: ${CHAT_ROUTING_MODE:-llm}
+      QUESTION_MODEL_BASE_URL: ${QUESTION_MODEL_BASE_URL:-}
+      QUESTION_MODEL_NAME: ${QUESTION_MODEL_NAME:-}
+      QUESTION_MODEL_API_KEY: ${QUESTION_MODEL_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+    command: ["python", "-m", "uvicorn", "app.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker", "--queue", "scoring"]
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  document-worker:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://learning:learning-local@db:5432/learning
+      QUESTION_GENERATION_MODE: ${QUESTION_GENERATION_MODE:-rules}
+      QUESTION_MODEL_BASE_URL: ${QUESTION_MODEL_BASE_URL:-}
+      QUESTION_MODEL_NAME: ${QUESTION_MODEL_NAME:-}
+      QUESTION_MODEL_API_KEY: ${QUESTION_MODEL_API_KEY:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+    command: ["python", "-m", "app.worker", "--queue", "documents"]
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY: http://api:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+volumes:
+  learning-db:
